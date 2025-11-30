@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Medelert - แอปเตือนกินยา</title>
+<style>
+  :root{
+    --bg:#f7fdf9; --card:#ffffff; --accent:#06b6d4; --muted:#6b7280; --ok:#10b981; --warn:#f59e0b;
+    font-family: "Noto Sans Thai", system-ui, Roboto, "Segoe UI", sans-serif;
+  }
+  body{background:var(--bg); margin:0; padding:20px; color:#0f172a;}
+  .container{max-width:1000px;margin:0 auto;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#7dd3fc,#9ae6b4);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+  h1{margin:0;font-size:20px}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+
+  main{margin-top:18px;display:grid;grid-template-columns:1fr 320px;gap:18px}
+  .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+  .btn{padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-ghost{background:transparent;border:1px solid #e6eef0}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+  input[type="text"], input[type="datetime-local"]{padding:10px;border-radius:8px;border:1px solid #e6eef0;font-size:14px}
+  .med-row{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;border:1px solid #f1f5f9;margin-bottom:8px}
+  .pill-status{padding:6px 10px;border-radius:20px;font-weight:600;font-size:13px}
+  .taken{background:#bbf7d0;color:#065f46}
+  .pending{background:#fef3c7;color:#92400e}
+  .controls{display:flex;gap:8px;align-items:center}
+  .small{font-size:13px;color:var(--muted)}
+  footer{margin-top:18px;color:var(--muted);font-size:13px}
+
+  /* responsive */
+  @media (max-width:880px){
+    main{grid-template-columns:1fr}
+    .container{padding:0 14px}
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">Me</div>
+        <div>
+          <h1>Medelert</h1>
+          <p class="lead">แอปแจ้งเตือนการกินยา — เสียง + สั่น + แจ้งเตือน</p>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="btnRequest" class="btn btn-ghost">ขออนุญาตแจ้งเตือน</button>
+        <button id="btnOpenModal" class="btn btn-primary">+ เพิ่มยา</button>
+        <button id="btnConnect" class="btn btn-ghost">เชื่อมต่อกล่อง</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2 style="margin-top:0">รายการยา</h2>
+        <div style="margin:10px 0" id="nextPreview"></div>
+
+        <div id="listArea" style="margin-top:8px"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+          <div class="small">คำแนะนำ: กด "กินแล้ว" เมื่อรับประทานยาแล้ว</div>
+          <div>
+            <button id="btnClear" class="btn btn-ghost">ลบทั้งหมด</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="card">
+        <h3 style="margin-top:0">ตัวอย่างมือถือ</h3>
+        <div style="width:100%;border:1px solid #eef2f7;border-radius:16px;overflow:hidden">
+          <div style="padding:12px;background:#f0f9ff;display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-weight:700">Medelert</div>
+              <div id="mobileNext" class="small"></div>
+            </div>
+            <div id="connectedBadge" class="small" style="color:#ef4444">ไม่ได้เชื่อมต่อ</div>
+          </div>
+          <div style="padding:12px" id="mobileList"></div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;">
+          <label style="display:flex;align-items:center;gap:8px"><input id="toggleVibrate" type="checkbox" checked> เปิดสั่น</label>
+          <label style="display:flex;align-items:center;gap:8px"><input id="toggleSound" type="checkbox" checked> เสียงเตือน</label>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <div>บันทึกข้อมูลเก็บไว้ในเครื่อง (localStorage) — หากต้องการใช้งานแจ้งเตือนเบราว์เซอร์ให้เปิดผ่าน HTTPS</div>
+    </footer>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+    <form id="medForm" style="background:#fff;padding:18px;border-radius:12px;width:420px;box-shadow:0 6px 24px rgba(2,6,23,0.2)">
+      <h3 style="margin-top:0">เพิ่มรายการยา</h3>
+      <div class="field">
+        <label class="small">ชื่อยา</label>
+        <input id="name" type="text" required placeholder="เช่น ยาแก้ปวด" />
+      </div>
+      <div class="field">
+        <label class="small">วันที่ และ เวลา</label>
+        <input id="datetime" type="datetime-local" required />
+      </div>
+      <div class="field">
+        <label class="small">ปริมาณ (ถ้ามี)</label>
+        <input id="dose" type="text" placeholder="เช่น 1 เม็ด" />
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" id="btnCancel" class="btn btn-ghost">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึก</button>
+      </div>
+    </form>
+  </div>
+
+<script>
+/* Medelert HTML/JS single file */
+const STORAGE_KEY='medelert_meds_html';
+let meds = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+const modal=document.getElementById('modal');
+const btnOpenModal=document.getElementById('btnOpenModal');
+const btnCancel=document.getElementById('btnCancel');
+const medForm=document.getElementById('medForm');
+const listArea=document.getElementById('listArea');
+const mobileList=document.getElementById('mobileList');
+const mobileNext=document.getElementById('mobileNext');
+const nextPreview=document.getElementById('nextPreview');
+const btnRequest=document.getElementById('btnRequest');
+const btnConnect=document.getElementById('btnConnect');
+const connectedBadge=document.getElementById('connectedBadge');
+const btnClear=document.getElementById('btnClear');
+const toggleVibrate=document.getElementById('toggleVibrate');
+const toggleSound=document.getElementById('toggleSound');
+
+let connected=false;
+const audio=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgLsAAAB3AQACABAAZGF0YQAAAAA='); // placeholder short beep
+
+function playBeep(){if(!toggleSound.checked)return;audio.play().catch(()=>{});}
+
+btnRequest.onclick=()=>{if('Notification'in window)Notification.requestPermission().then(p=>alert('ผลการอนุญาต: '+p));};
+
+btnOpenModal.onclick=()=>modal.style.display='flex';
+btnCancel.onclick=()=>{modal.style.display='none';medForm.reset();};
+
+function saveMeds(){localStorage.setItem(STORAGE_KEY,JSON.stringify(meds));render();}
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function render(){
+  meds.sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
+  const next=meds.find(m=>!m.taken);
+  nextPreview.innerText=next?`ถัดไป: ${next.name} • ${new Date(next.datetime).toLocaleString()}`:'ถัดไป: ไม่มีรายการ';
+  mobileNext.innerText=next?`${next.name} • ${new Date(next.datetime).toLocaleTimeString()}`:'';
+
+  listArea.innerHTML='';
+  meds.forEach(m=>{
+    const div=document.createElement('div');div.className='med-row';
+    div.innerHTML=`<div><div style="font-weight:700">${escapeHtml(m.name)}</div><div class="small">${m.dose?m.dose+' • ':''}${new Date(m.datetime).toLocaleString()}</div></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="pill-status ${m.taken?'taken':'pending'}">${m.taken?'กินแล้ว':'ยังไม่กิน'}</div>
+        <button data-action="toggle" data-id="${m.id}" class="btn btn-ghost">${m.taken?'ยกเลิก':'กินแล้ว'}</button>
+        <button data-action="delete" data-id="${m.id}" class="btn btn-ghost" style="color:#ef4444">ลบ</button>
+      </div>`;
+    listArea.appendChild(div);
+  });
+
+  mobileList.innerHTML='';
+  meds.slice(0,3).forEach(m=>{
+    const mm=document.createElement('div');mm.style.padding='8px';mm.style.border='1px solid #f3f4f6';mm.style.borderRadius='8px';mm.style.marginBottom='8px';
+    mm.innerHTML=`<div style="display:flex;justify-content:space-between">
+      <div><div style="font-weight:700">${escapeHtml(m.name)}</div><div class="small">${m.dose?m.dose+' • ':''}${new Date(m.datetime).toLocaleString()}</div></div>
+      <div><button data-action="toggle" data-id="${m.id}" class="btn btn-ghost">${m.taken?'ยกเลิก':'กินแล้ว'}</button></div>
+    </div>`;
+    mobileList.appendChild(mm);
+  });
+
+  document.querySelectorAll('[data-action]').forEach(btn=>{
+    btn.onclick=(e)=>{
+      const id=btn.dataset.id, action=btn.dataset.action;
+      if(action==='toggle'){toggleTaken(id);}
+      else if(action==='delete'){if(confirm('ลบรายการนี้?')){removeMed(id);}}
+    };
+  });
+}
+
+function toggleTaken(id){meds=meds.map(m=>m.id===id?{...m,taken:!m.taken}:m);saveMeds();}
+function removeMed(id){meds=meds.filter(m=>m.id!==id);saveMeds();}
+
+btnClear.onclick=()=>{if(confirm('ลบรายการทั้งหมด?')){meds=[];saveMeds();}};
+btnConnect.onclick=()=>{connected=!connected;connectedBadge.innerText=connected?'เชื่อมต่อ':'ไม่ได้เชื่อมต่อ';connectedBadge.style.color=connected?'#059669':'#ef4444';if(connected && Notification.permission!=='granted')btnRequest.click();};
+
+medForm.onsubmit=e=>{e.preventDefault();const name=document.getElementById('name').value.trim();const datetime=document.getElementById('datetime').value;const dose=document.getElementById('dose').value.trim();if(!name||!datetime){alert('กรุณากรอกชื่อและวันที่/เวลา');return;}const id=Date.now().toString(36);meds.push({id,name,datetime,dose,taken:false,notified:false});saveMeds();medForm.reset();modal.style.display='none';};
+
+setInterval(checkDue,10000);
+checkDue();
+
+function checkDue(){
+  const now=new Date();
+  meds.forEach(m=>{
+    if(m.taken||m.notified)return;
+    const d=new Date(m.datetime);
+    if(Math.abs(now-d)<60*1000){triggerAlert(m);m.notified=true;saveMeds();}
+  });
+}
+
+function triggerAlert(m){playBeep();if(toggleVibrate.checked && navigator.vibrate) navigator.vibrate([200,100,200]);if('Notification' in window && Notification.permission==='granted'){new Notification('ถึงเวลา : '+m.name,{body:'เวลา: '+new Date(m.datetime).toLocaleString(),tag:'medelert-'+m.id});}else{alert('ถึงเวลา: '+m.name+'\n'+new Date(m.datetime).toLocaleString());}}
+
+render();
+</script>
+</body>
+</html>
